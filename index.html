@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Examen Minecraft Ultime</title>
+
+<style>
+body {
+    background: #1e1e1e;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    padding: 0;
+}
+h1 {
+    margin-top: 20px;
+    color: #4caf50;
+    text-shadow: 0 0 10px #4caf50;
+}
+.screen { display: none; padding: 20px; }
+#screen-menu { display: block; }
+button { cursor: pointer; }
+
+/* Menu */
+#player-name-input {
+    padding: 10px;
+    width: 260px;
+    margin-bottom: 15px;
+    text-align: center;
+    border-radius: 5px;
+    border: none;
+}
+.menu-btn {
+    width: 260px;
+    margin: 8px;
+    padding: 12px;
+    font-size: 16px;
+    background: #4caf50;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    color: black;
+    font-weight: bold;
+}
+.menu-btn:hover { background: #43a047; }
+
+/* Test */
+#question-box {
+    background: #2b2b2b;
+    padding: 20px;
+    border-radius: 10px;
+    width: 90%;
+    max-width: 700px;
+    margin: auto;
+    box-shadow: 0 0 15px #4caf50;
+}
+.choice {
+    background: #333;
+    padding: 10px;
+    margin: 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    border: 2px solid #555;
+}
+.choice:hover { border-color: #4caf50; }
+#timer {
+    font-size: 22px;
+    margin-bottom: 10px;
+    color: #ffeb3b;
+}
+
+/* Résultats */
+#result-box { margin-top: 20px; font-size: 18px; }
+#to-diploma-btn {
+    margin-top: 15px;
+    padding: 10px 20px;
+    font-size: 16px;
+    background: #2196f3;
+    border: none;
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+    font-weight: bold;
+}
+#to-diploma-btn:hover { background: #1976d2; }
+</style>
+</head>
+
+<body>
+
+<h1>Examen Minecraft Ultime</h1>
+
+<!-- MENU -->
+<div id="screen-menu" class="screen">
+    <h2>Nom du joueur</h2>
+    <input id="player-name-input" type="text" placeholder="Entre ton nom Minecraft">
+
+    <h3>Modes de jeu</h3>
+    <button class="menu-btn" onclick="startGame('paisible')">Paisible (4 min)</button>
+    <button class="menu-btn" onclick="startGame('facile')">Facile (3 min)</button>
+    <button class="menu-btn" onclick="startGame('normal')">Normal (2 min)</button>
+    <button class="menu-btn" onclick="startGame('hardcore')">Hardcore (1 min)</button>
+    <button class="menu-btn" onclick="startGame('survie')">Survie (3 min, 10 erreurs max)</button>
+
+    <h3>Code secret</h3>
+    <input id="code-input" type="text" placeholder="Entrer un code">
+    <button onclick="runCodeTest()">OK</button>
+</div>
+
+<!-- TEST -->
+<div id="screen-test" class="screen">
+    <div id="timer"></div>
+    <div id="question-box">
+        <h2 id="category"></h2>
+        <p id="question"></p>
+        <div id="choices"></div>
+    </div>
+</div>
+
+<!-- RÉSULTATS -->
+<div id="screen-result" class="screen">
+    <div id="result-box"></div>
+</div>
+
+<!-- DIPLÔME -->
+<div id="screen-diploma" class="screen"></div>
+
+<!-- INDICES -->
+<div id="hint-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);align-items:center;justify-content:center;z-index:999;">
+    <div id="hint-book" style="background:#4a148c;padding:20px;border-radius:10px;color:white;width:300px;">
+        <h3>Livre d’indices</h3>
+        <p>• Les crafts suivent une logique visuelle.</p>
+        <p>• Les mobs du Nether sont dangereux.</p>
+        <p>• Les outils ont chacun un rôle.</p>
+        <button onclick="document.getElementById('hint-overlay').style.display='none'">Fermer</button>
+    </div>
+</div>
+
+<script>
+let questions = [];
+let indexQ = 0;
+let score = 0;
+let errors = 0;
+let timer = 0;
+let timerInterval = null;
+let modeSurvie = false;
+let currentMode = null;
+
+const SECRET_CODE = "minecraft test officiel";
+
+/* ============================
+   60 QUESTIONS
+============================ */
+const allQuestions = [
+{cat:"Paisible",q:"Avec quoi fabrique-t-on une torche ?",c:["Bâton + Charbon","Planche","Pierre"],r:0},
+{cat:"Paisible",q:"Quel mob explose ?",c:["Creeper","Vache","Poule"],r:0},
+{cat:"Paisible",q:"Quel bloc ne tombe pas ?",c:["Pierre","Sable","Gravier"],r:0},
+{cat:"Paisible",q:"Quel outil casse le bois le plus vite ?",c:["Hache","Pioche","Pelle"],r:0},
+{cat:"Paisible",q:"Quel mob brûle au soleil ?",c:["Squelette","Slime","Poule"],r:0},
+{cat:"Paisible",q:"Quel item sert à miner la pierre ?",c:["Pioche","Hache","Pelle"],r:0},
+{cat:"Paisible",q:"Quel mob donne du cuir ?",c:["Vache","Cochon","Poule"],r:0},
+{cat:"Paisible",q:"Quel item sert à faire du pain ?",c:["Blé","Carotte","Patate"],r:0},
+{cat:"Paisible",q:"Quel bloc sert à cuire ?",c:["Four","Coffre","Table de craft"],r:0},
+{cat:"Paisible",q:"Quel mob est neutre ?",c:["Loup","Creeper","Sorcière"],r:0},
+
+{cat:"Facile",q:"Combien de planches pour une table de craft ?",c:["2","3","4"],r:2},
+{cat:"Facile",q:"Quel item sert à faire une pioche ?",c:["2 bâtons + 3 matériaux","1 bâton + 2 matériaux","4 matériaux"],r:0},
+{cat:"Facile",q:"Quel bloc sert à enchanter ?",c:["Table d'enchantement","Enclume","Bibliothèque"],r:0},
+{cat:"Facile",q:"Quel mob vole ?",c:["Ghast","Zombie","Araignée"],r:0},
+{cat:"Facile",q:"Quel item sert à faire une boussole ?",c:["Fer + Redstone","Fer + Charbon","Fer + Or"],r:0},
+{cat:"Facile",q:"Quel bloc permet de réparer et renommer ?",c:["Enclume","Four","Table de craft"],r:0},
+{cat:"Facile",q:"Quel item supprime les effets ?",c:["Lait","Pomme","Carotte"],r:0},
+{cat:"Facile",q:"Quel item sert à faire une flèche ?",c:["Silex + Bâton + Plume","Pierre","Fer"],r:0},
+{cat:"Facile",q:"Quel item sert à faire un arc ?",c:["Ficelle + Bâtons","Plumes","Charbon"],r:0},
+{cat:"Facile",q:"Quel bloc sert à fumer la nourriture ?",c:["Fumoir","Four","Haut fourneau"],r:0},
+
+{cat:"Normal",q:"Quel craft donne une pioche en pierre ?",c:["3 pierres + 2 bâtons","2 pierres + 3 bâtons","3 pierres + 1 bâton"],r:0},
+{cat:"Normal",q:"Combien de lingots de fer pour une épée ?",c:["1","2","3"],r:1},
+{cat:"Normal",q:"Quel bloc transmet un signal de redstone ?",c:["Poudre de redstone","Repeater","Lampe"],r:0},
+{cat:"Normal",q:"Quel bloc retarde un signal ?",c:["Repeater","Comparateur","Observer"],r:0},
+{cat:"Normal",q:"Quel bloc détecte une mise à jour ?",c:["Observer","Repeater","Piston"],r:0},
+{cat:"Normal",q:"Quel bloc pousse les autres blocs ?",c:["Piston","Observer","Dropper"],r:0},
+{cat:"Normal",q:"Quel biome contient souvent des villages ?",c:["Plaine","Océan","Montagne"],r:0},
+{cat:"Normal",q:"Quel item empêche la mort ?",c:["Totem","Bouclier","Pomme"],r:0},
+{cat:"Normal",q:"Quel bloc fond les minerais plus vite ?",c:["Haut fourneau","Fumoir","Four"],r:0},
+{cat:"Normal",q:"Quel bloc cuit la nourriture plus vite ?",c:["Fumoir","Four","Haut fourneau"],r:0},
+
+{cat:"Normal",q:"Quel mob apparaît dans l’End ?",c:["Enderman","Zombie","Creeper"],r:0},
+{cat:"Normal",q:"Quel item permet de respirer sous l’eau ?",c:["Potion de respiration","Potion de force","Potion de lenteur"],r:0},
+{cat:"Normal",q:"Quel bloc permet de stocker 27 items ?",c:["Coffre","Baril","Shulker"],r:0},
+{cat:"Normal",q:"Quel item permet de voler dans l’End ?",c:["Élytres","Totem","Trident"],r:0},
+{cat:"Normal",q:"Quel mob peut téléporter ?",c:["Enderman","Ghast","Warden"],r:0},
+{cat:"Normal",q:"Quel item permet de réparer une enclume ?",c:["Fer","Or","Diamant"],r:0},
+{cat:"Normal",q:"Quel bloc permet de faire pousser les plantes plus vite ?",c:["Poudre d’os","Charbon","Redstone"],r:0},
+{cat:"Normal",q:"Quel mob donne des perles de l’End ?",c:["Enderman","Blaze","Piglin"],r:0},
+{cat:"Normal",q:"Quel item permet d’allumer un portail du Nether ?",c:["Briquet","Torche","Charbon"],r:0},
+{cat:"Normal",q:"Quel bloc sert à faire du verre ?",c:["Sable","Pierre","Terre"],r:0},
+
+{cat:"Hardcore",q:"Quel bloc détecte un coffre qui s’ouvre ?",c:["Comparateur","Observer","Repeater"],r:0},
+{cat:"Hardcore",q:"Quel bloc tire des objets ?",c:["Dispenser","Dropper","Hopper"],r:0},
+{cat:"Hardcore",q:"Quel bloc aspire des objets ?",c:["Hopper","Dropper","Observer"],r:0},
+{cat:"Hardcore",q:"Quel boss doit être invoqué ?",c:["Wither","Dragon de l’End","Warden"],r:0},
+{cat:"Hardcore",q:"Quel bloc ne peut PAS être miné sans pioche en diamant ?",c:["Obsidienne","Pierre","Charbon"],r:0},
+{cat:"Hardcore",q:"Quel enchantement réduit les dégâts de chute ?",c:["Chute amortie","Protection","Solidité"],r:0},
+{cat:"Hardcore",q:"Quel enchantement augmente les loots ?",c:["Butin","Tranchant","Châtiment"],r:0},
+{cat:"Hardcore",q:"Quel enchantement augmente la vitesse sous l’eau ?",c:["Agilité aquatique","Affinité aquatique","Frost Walker"],r:0},
+{cat:"Hardcore",q:"Quel mob peut one-shot sans armure ?",c:["Warden","Ghast","Enderman"],r:0},
+{cat:"Hardcore",q:"Quel bloc détecte la lumière ?",c:["Capteur de lumière","Observer","Repeater"],r:0}
+];
+
+const TOTAL_QUESTIONS = Math.min(50, allQuestions.length);
+
+/* ============================
+   LOGIQUE DU TEST
+============================ */
+function showScreen(id){
+    document.querySelectorAll(".screen").forEach(s=>s.style.display="none");
+    document.getElementById(id).style.display="block";
+}
+
+function shuffle(arr){
+    const a=arr.slice();
+    for(let i=a.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [a[i],a[j]]=[a[j],a[i]];
+    }
+    return a;
+}
+
+function startGame(mode){
+    currentMode=mode;
+    const name=document.getElementById("player-name-input").value.trim()||"Joueur inconnu";
+    localStorage.setItem("minecraft_player_name",name);
+
+    questions=shuffle(allQuestions).slice(0,TOTAL_QUESTIONS);
+    indexQ=0; score=0; errors=0;
+    modeSurvie=(mode==="survie");
+
+    if(mode==="paisible")timer=240;
+    if(mode==="facile")timer=180;
+    if(mode==="normal")timer=120;
+    if(mode==="hardcore")timer=60;
+    if(mode==="survie")timer=180;
+
+    startTimer();
+    showQuestion();
+    showScreen("screen-test");
+}
+
+function startTimer(){
+    clearInterval(timerInterval);
+    document.getElementById("timer").textContent="Temps : "+timer+"s";
+    timerInterval=setInterval(()=>{
+        timer--;
+        document.getElementById("timer").textContent="Temps : "+timer+"s";
+        if(timer<=0){
+            clearInterval(timerInterval);
+            endExam("Temps écoulé !");
+        }
+    },1000);
+}
+
+function showQuestion(){
+    const q=questions[indexQ];
+    if(!q)return endExam();
+
+    document.getElementById("category").textContent="Catégorie : "+q.cat;
+    document.getElementById("question").textContent=`Q${indexQ+1}/${TOTAL_QUESTIONS} - ${q.q}`;
+
+    const box=document.getElementById("choices");
+    box.innerHTML="";
+    q.c.forEach((choice,i)=>{
+        const div=document.createElement("div");
+        div.className="choice";
+        div.textContent=choice;
+        div.onclick=()=>selectAnswer(i);
+        box.appendChild(div);
+    });
+}
+
+function selectAnswer(i){
+    const q=questions[indexQ];
+    if(!q)return;
+
+    if(i===q.r)score++;
+    else{
+        errors++;
+        if(modeSurvie && errors>10)return endExam("Trop d’erreurs !");
+    }
+
+    indexQ++;
+    if(indexQ>=TOTAL_QUESTIONS)return endExam();
+    showQuestion();
+}
+
+function computeRank(percent,forcedNoob){
+    if(forcedNoob)return"Noob";
+    if(percent<20)return"Noob";
+    if(percent<40)return"Débutant";
+    if(percent<60)return"Intermédiaire";
+    if(percent<80)return"Pro";
+    if(percent<95)return"Expert";
+    return"Dieu du Cube";
+}
+
+function endExam(message=""){
+    clearInterval(timerInterval);
+
+    const percent=Math.round((score/TOTAL_QUESTIONS)*100);
+    const forcedNoob=message.includes("erreurs");
+    const rank=computeRank(percent,forcedNoob);
+
+    localStorage.setItem("minecraft_last_score",score);
+    localStorage.setItem("minecraft_last_errors",errors);
+    localStorage.setItem("minecraft_last_percent",percent);
+    localStorage.setItem("minecraft_last_rank",rank);
+
+    document.getElementById("result-box").innerHTML=`
+        <h2>${message}</h2>
+        <h2>Résultat final</h2>
+        <p>Score : ${score} / ${TOTAL_QUESTIONS}</p>
+        <p>Erreurs : ${errors}</p>
+        <p>Précision : ${percent}%</p>
+        <h3>Rang : ${rank}</h3>
+        <button onclick="showScreen('screen-menu')">Revenir au menu</button>
+        <br><br>
+        <button id="to-diploma-btn" onclick="showDiploma()">Voir mon diplôme</button>
+    `;
+
+    showScreen("screen-result");
+}
+
+function runCodeTest(){
+    const code=document.getElementById("code-input").value.trim().toLowerCase();
+    if(code===SECRET_CODE){
+        score=TOTAL_QUESTIONS;
+        errors=0;
+        endExam("Code secret activé !");
+    }
+}
+/* ============================
+   STYLE DU DIPLÔME
+============================ */
+function makeBlockPattern(color1, color2) {
+    return `
+        linear-gradient(45deg, ${color1} 25%, transparent 25%, transparent 75%, ${color1} 75%, ${color1}),
+        linear-gradient(45deg, ${color1} 25%, transparent 25%, transparent 75%, ${color1} 75%, ${color1}),
+        linear-gradient(45deg, ${color2} 25%, transparent 25%, transparent 75%, ${color2} 75%, ${color2}),
+        linear-gradient(45deg, ${color2} 25%, transparent 25%, transparent 75%, ${color2} 75%, ${color2})
+    `;
+}
+
+function applyRankStyleDiploma(rank) {
+    const rankEl = document.getElementById("diploma-rank");
+    const subtitleEl = document.getElementById("diploma-subtitle");
+    const blockBg = document.getElementById("diploma-block-bg");
+
+    let color = "#f44336";
+    let blockType = "terre";
+
+    if (rank === "Noob") {
+        color = "#f44336";
+        blockType = "terre";
+        blockBg.style.backgroundImage = makeBlockPattern("#8b5a2b", "#5a3a1a");
+    } else if (rank === "Débutant") {
+        color = "#ff9800";
+        blockType = "bois";
+        blockBg.style.backgroundImage = makeBlockPattern("#a9744f", "#7b5235");
+    } else if (rank === "Intermédiaire") {
+        color = "#ffeb3b";
+        blockType = "pierre";
+        blockBg.style.backgroundImage = makeBlockPattern("#9e9e9e", "#757575");
+    } else if (rank === "Pro") {
+        color = "#4caf50";
+        blockType = "diamant";
+        blockBg.style.backgroundImage = makeBlockPattern("#00e5ff", "#00b8d4");
+    } else if (rank === "Expert") {
+        color = "#2196f3";
+        blockType = "lapis";
+        blockBg.style.backgroundImage = makeBlockPattern("#3f51b5", "#1a237e");
+    } else if (rank === "Dieu du Cube") {
+        color = "#ffd700";
+        blockType = "netherite";
+        blockBg.style.backgroundImage = makeBlockPattern("#4e342e", "#3e2723");
+    }
+
+    rankEl.style.color = color;
+    subtitleEl.textContent =
+        `Certifie que le joueur suivant a complété l’examen avec le rang : ${rank} (${blockType})`;
+}
+
+/* ============================
+   AFFICHAGE DU DIPLÔME
+============================ */
+function loadDiplomaData() {
+    const name = localStorage.getItem("minecraft_player_name") || "Joueur inconnu";
+    const score = parseInt(localStorage.getItem("minecraft_last_score") || "0", 10);
+    const errors = parseInt(localStorage.getItem("minecraft_last_errors") || "0", 10);
+    const percent = parseInt(localStorage.getItem("minecraft_last_percent") || "0", 10);
+    const rank = localStorage.getItem("minecraft_last_rank") || "Noob";
+
+    document.getElementById("diploma-player-name").textContent = name;
+    document.getElementById("diploma-rank").textContent = rank;
+    document.getElementById("diploma-details").textContent =
+        `Score : ${score} / ${TOTAL_QUESTIONS} • Erreurs : ${errors} • Précision : ${percent}%`;
+
+    applyRankStyleDiploma(rank);
+}
+
+function showDiploma() {
+    const container = document.getElementById("screen-diploma");
+    container.innerHTML = `
+        <div id="diploma-wrapper" style="position:relative;display:inline-block;margin-top:20px;">
+            <div id="diploma-block-bg" style="position:absolute;inset:-30px;border-radius:20px;opacity:0.25;background-size:40px 40px;"></div>
+            <div id="diploma" style="width:800px;max-width:95vw;background:#f5e6c8;padding:30px;border-radius:15px;border:6px solid #00ff7f;box-shadow:0 0 25px #00ff7f;margin:auto;position:relative;z-index:2;text-align:center;color:#000;">
+                <div id="diploma-title" style="font-size:28px;font-weight:bold;margin-bottom:10px;color:#2e7d32;text-shadow:0 0 5px #00ff7f;">DIPLÔME OFFICIEL – Minecraft Test Ultime</div>
+                <div id="diploma-subtitle" style="font-size:18px;margin-bottom:20px;color:#444;">Certifie que le joueur suivant a complété l’examen :</div>
+                <div id="diploma-player-name" style="font-size:26px;font-weight:bold;margin:15px 0;">Nom du joueur</div>
+                <div>Rang obtenu :</div>
+                <div id="diploma-rank" style="font-size:30px;font-weight:bold;margin:15px 0;">Rang</div>
+                <div id="diploma-details" style="font-size:16px;margin-top:10px;color:#333;"></div>
+                <div id="diploma-signature" style="margin-top:30px;font-size:16px;color:#555;">
+                    Signé : Minecraft Test Officiel<br>
+                    Minecraft Academy – Examen Ultime
+                </div>
+            </div>
+        </div>
+        <div id="diploma-buttons" style="margin-top:20px;">
+            <button onclick="editName()" style="padding:10px 20px;font-size:16px;border:none;border-radius:5px;background:#ff9800;color:black;font-weight:bold;cursor:pointer;">Changer le nom</button>
+            <button onclick="downloadDiploma()" style="padding:10px 20px;font-size:16px;border:none;border-radius:5px;background:#2196f3;color:white;font-weight:bold;cursor:pointer;">Télécharger le diplôme</button>
+            <button onclick="goBackToResult()" style="padding:10px 20px;font-size:16px;border:none;border-radius:5px;background:#4caf50;color:black;font-weight:bold;cursor:pointer;">Retour au résultat</button>
+        </div>
+    `;
+    loadDiplomaData();
+    showScreen("screen-diploma");
+}
+
+function editName() {
+    const current = localStorage.getItem("minecraft_player_name") || "";
+    const nouveau = prompt("Entre un nouveau nom :", current);
+    if (nouveau !== null && nouveau.trim() !== "") {
+        localStorage.setItem("minecraft_player_name", nouveau.trim());
+        const el = document.getElementById("diploma-player-name");
+        if (el) el.textContent = nouveau.trim();
+    }
+}
+
+function goBackToResult() {
+    showScreen("screen-result");
+}
+
+/* ============================
+   TÉLÉCHARGEMENT PNG
+============================ */
+function downloadDiploma() {
+    if (!window.html2canvas) {
+        alert("html2canvas non disponible. Fais une capture d’écran.");
+        return;
+    }
+    const wrapper = document.getElementById("diploma-wrapper");
+    html2canvas(wrapper).then(canvas => {
+        const link = document.createElement("a");
+        link.download = "diplome-minecraft.png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+    });
+}
+
+/* ============================
+   AU CHARGEMENT
+============================ */
+window.addEventListener("load", () => {
+    const savedName = localStorage.getItem("minecraft_player_name");
+    if (savedName) {
+        const input = document.getElementById("player-name-input");
+        if (input) input.value = savedName;
+    }
+});
+</script>
+
+<!-- html2canvas CDN -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+</body>
+</html>
